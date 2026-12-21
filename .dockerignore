@@ -6,3 +6,6 @@ nms
 *.pem
 *.key
 .git
+
+Dockerfile.vps
+compose.override.yaml

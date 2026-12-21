@@ -5,3 +5,6 @@ dist/
 nms
 *.pem
 *.key
+
+Dockerfile.vps
+compose.override.yaml

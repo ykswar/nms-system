@@ -19,6 +19,8 @@ services:
       db:
         condition: service_healthy
     environment:
+      NMS_TARGETS: ${NMS_TARGETS:-}
+      NMS_SNMP: ${NMS_SNMP:-}
       PGHOST: db
       PGUSER: nms
       PGDATABASE: nms

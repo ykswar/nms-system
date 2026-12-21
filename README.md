@@ -1,12 +1,59 @@
 # NMS System
 
-Sistem monitoring jaringan untuk tim NOC. Dari dashboard, operator bisa melihat perangkat yang bermasalah, menelusuri grafik interface, lalu memeriksa riwayat alert.
+**v0.2 · Pilot monitoring** — Dashboard biru langit, inventaris, gangguan aktif dan grafik dari data pengukuran. Pilih nama perangkat untuk membuka detail. Admin dapat mengedit metadata, menjeda polling atau menghapus perangkat beserta sampelnya. Operator dan viewer hanya dapat membaca serta mengekspor hasil filter.
 
-**v0.1 · Pilot lokal** — Login, ringkasan inventaris, pencarian, filter site, tambah, hapus dan impor CSV. Polling serta alert belum aktif. Jumlah perangkat berasal dari database lokal.
+## Upgrade v0.1 di VPS
 
-## Menjalankan di Mac
+Setelah PR digabung, jalankan dari checkout main dengan Docker Compose, Git dan OpenSSL. Pada VPS yang memakai Dockerfile.vps, perbarui juga salinan itu agar dependensi ping dan SNMP ikut terpasang. Perintah berikut hanya mengganti Dockerfile.vps bila isinya masih sama dengan varian v0.1 yang menambahkan batas kompilasi Go. Jika sudah dikustomisasi lebih lanjut, gabungkan perubahan secara manual.
 
-Buka Docker Desktop dan jalankan dari folder proyek dengan Docker Compose serta OpenSSL tersedia.
+```sh
+cd /opt/nms-system
+(
+  set -eu
+  umask 077
+  test "$(git branch --show-current)" = main
+  test -s .env
+  backup=$(mktemp -d "$HOME/nms-backup.XXXXXXXX")
+  echo "Backup $backup"
+  cp .env "$backup/"
+  docker compose exec -T db pg_dump -U nms -Fc nms > "$backup/nms.dump"
+  test -s "$backup/nms.dump"
+  git rev-parse HEAD > "$backup/revision"
+  limit_build() { sed '/^FROM golang/a ENV GOMAXPROCS=1 GOMEMLIMIT=500MiB' Dockerfile; }
+  if test -f Dockerfile.vps; then
+    cp Dockerfile.vps "$backup/"
+    limit_build | cmp - Dockerfile.vps
+  fi
+  git pull --ff-only origin main
+  if test -f Dockerfile.vps; then limit_build > Dockerfile.vps; fi
+  docker compose config -q
+  docker compose up -d --build --no-deps app
+  curl --retry 10 --retry-connrefused --retry-delay 2 -fsS http://127.0.0.1:8080/ >/dev/null
+  docker compose ps
+)
+```
+
+Layanan web akan memutus sesi login saat dibuat ulang. Skema menambah kolom paused dan tabel samples secara otomatis. Jangan hapus volume db. Simpan backup di lokasi privat. Jika perlu rollback, gunakan revisi Git dan Dockerfile.vps dari backup lalu build ulang app. Versi lama dapat membaca tabel devices dengan kolom tambahan.
+
+## Mengaktifkan polling
+
+Secara default semua IP hanya masuk inventaris. Admin server mengatur daftar izin melalui .env di VPS. Contoh ini memakai alamat dokumentasi. Ganti dengan IP perangkat yang diizinkan dan dapat dijangkau dari container. Gunakan jaringan manajemen atau VPN untuk perangkat internal.
+
+```dotenv
+NMS_TARGETS=192.0.2.1,192.0.2.2
+NMS_SNMP='{"192.0.2.2":"GANTI_DENGAN_COMMUNITY_READ_ONLY"}'
+```
+
+- NMS_TARGETS berisi IP persis tanpa CIDR. Hanya alamat yang juga terdaftar dan tidak dijeda yang dipantau. Izin dan community berlaku per IP lintas site. Jangan gunakan untuk site dengan IP yang tumpang tindih.
+- NMS_SNMP opsional. SNMP v2c hanya untuk jaringan tepercaya. Community tidak terenkripsi di jaringan dan tersedia di environment container. Jangan menyimpan rahasia di Git, log atau formulir perangkat. Batasi akses .env dengan chmod 600. Setelah perubahan, jalankan `docker compose up -d --no-deps --force-recreate app`.
+- ICMP mengirim 3 echo request per siklus sekitar 60 detik, maksimal 8 pekerjaan paralel. Down berarti tidak ada balasan, Loss berarti sebagian hilang. ICMP yang difilter juga dapat menghasilkan Down. Unknown menunjukkan kegagalan pengukuran. Data lama menandai sampel berusia lebih dari 135 detik. Siklus dapat memanjang jika terlalu banyak target tidak merespons.
+- SNMP GET sysUpTime.0 sekitar 5 menit sekali mengukur uptime agen. Gagal SNMP tidak mengubah status ICMP. Browser mengambil data setiap 30 detik. Grafik menampilkan rata-rata sampel yang tersedia per menit selama satu jam, tanpa mengisi celah dengan nol. Retensi mentah 7 hari.
+- Gangguan aktif adalah kondisi terakhir, belum mencakup notifikasi, eskalasi atau riwayat insiden. SNMPv3, CPU, memori dan trafik interface masih dalam roadmap.
+- Pengujian di GitHub Actions menggunakan database terisolasi, simulator SNMP loopback dan browser desktop serta mobile. Jangan jalankan skrip CI pada database operasional.
+
+## Instalasi baru
+
+Jalankan dari folder proyek dengan Docker Compose serta OpenSSL tersedia.
 
 ```sh
 sh start.sh
@@ -14,10 +61,10 @@ sh start.sh
 
 Buka [konsol lokal](http://127.0.0.1:8080) dan gunakan akun `admin`. Password acak ada di baris ADMIN_PASSWORD dalam file lokal `.env`. Jangan kirim file itu atau memasukkannya ke Git. Perintah pertama memerlukan internet untuk mengunduh image dan dependensi. Jika port 8080 dipakai, ubah port host di compose.yaml.
 
-- Admin dapat menambah, mengimpor, dan menghapus perangkat. Tambahkan OPERATOR_PASSWORD dan VIEWER_PASSWORD yang berbeda ke .env untuk mengaktifkan akun `operator` dan `viewer` (minimal 14 karakter). Keduanya hanya dapat membaca inventaris pada rilis ini. Jalankan ulang `sh start.sh` setelah perubahan.
+- Admin dapat menambah, mengedit, menjeda, mengimpor, dan menghapus perangkat. Tambahkan OPERATOR_PASSWORD dan VIEWER_PASSWORD yang berbeda ke .env untuk mengaktifkan akun `operator` dan `viewer` (minimal 14 karakter). Keduanya hanya dapat membaca inventaris pada rilis ini. Jalankan ulang `sh start.sh` setelah perubahan.
 - Gunakan [example.csv](example.csv) sebagai contoh. Alamat IP contoh adalah data dokumentasi. Maksimum 500 perangkat dan 1 MiB per impor. IP yang sama pada site yang sama dilewati. Baris tidak valid membatalkan batch.
 - Sesi disimpan di memori selama maksimal 8 jam. Restart aplikasi mengakhiri semua sesi. Skema PostgreSQL dibuat otomatis. Hentikan dengan `docker compose down` agar volume tetap tersimpan. Simpan .env selama volume masih digunakan.
-- Pilot hanya mendengarkan di loopback host. Jangan buka ke internet. TLS, manajemen pengguna individual, audit dan penyimpanan kredensial perangkat belum tersedia. Jangan masukkan community string atau rahasia lain ke kolom inventaris.
+- Port aplikasi hanya mendengarkan di loopback host. Gunakan reverse proxy HTTPS untuk akses jarak jauh dan batasi akses sesuai kebijakan organisasi. Jangan masukkan community string atau rahasia lain ke kolom inventaris.
 
 ## Pengujian
 
