@@ -18,3 +18,6 @@ import_csv | grep '"skipped":2'
 devices | grep 'edge-01'
 curl -fsS -b "$jar" -X POST "$base/api/logout"
 test "$(devices -o /dev/null -w '%{http_code}')" = 401
+login admin "$ADMIN_PASSWORD"
+devices | grep '"enabled":false'
+docker compose exec -T app ping -n -c 1 127.0.0.1

@@ -15,3 +15,16 @@ func TestRoles(t *testing.T){
  }
  if !allowed("admin","POST") || allowed("","GET"){t.Fatal("access")}
 }
+
+func TestPing(t *testing.T){
+ for _,tc:=range []struct{raw,want string}{
+  {"3 packets transmitted, 3 received, 0% packet loss\nrtt min/avg/max/mdev = 1.0/2.5/4.0/1.0 ms","up"},
+  {"3 packets transmitted, 2 received, 33% packet loss\nrtt min/avg/max/mdev = 1.0/2.5/4.0/1.0 ms","degraded"},
+  {"3 packets transmitted, 0 received, 100% packet loss","down"},
+  {"permission denied","unknown"},
+ }{
+  got,ms,loss:=parsePing(tc.raw)
+  if got!=tc.want || (ms!=nil && *ms!=2.5) || (got=="down" && (ms!=nil || *loss!=100)) {t.Fatal(tc,got)}
+ }
+ if permitted("192.0.2.1") || allowed("operator","PUT"){t.Fatal("unexpected permission")}
+}

@@ -32,6 +32,7 @@ var sessions = map[string]session{}
 var attempts = map[string][]time.Time{}
 var accounts = map[string][32]byte{}
 type Device struct {
+ Monitoring
  ID int64 `json:"id"`
  Name string `json:"name"`
  IP string `json:"ip"`
@@ -87,13 +88,15 @@ func api(w http.ResponseWriter,r *http.Request){
  if !allowed(s.Role,r.Method){http.Error(w,"Khusus admin",403);return}
  switch r.Method {
  case "GET":
-  rows,e:=db.QueryContext(r.Context(),"SELECT id,name,ip,site,vendor,tags FROM devices ORDER BY id DESC")
+  rows,e:=db.QueryContext(r.Context(),inventoryQuery)
   if e!=nil {unavailable(w);return}
   defer rows.Close()
   devices:=[]Device{}
   for rows.Next(){
    var d Device
-   if rows.Scan(&d.ID,&d.Name,&d.IP,&d.Site,&d.Vendor,&d.Tags)!=nil {unavailable(w);return}
+   if rows.Scan(&d.ID,&d.Name,&d.IP,&d.Site,&d.Vendor,&d.Tags,&d.Paused,&d.History)!=nil {unavailable(w);return}
+   d.Enabled=permitted(d.IP)
+   d.SNMP=communities[d.IP]!=""
    devices=append(devices,d)
   }
   if rows.Err()!=nil {unavailable(w);return}
@@ -120,6 +123,13 @@ func api(w http.ResponseWriter,r *http.Request){
   }
   if tx.Commit()!=nil {unavailable(w);return}
   reply(w,map[string]int64{"added":added,"skipped":int64(len(batch))-added})
+ case "PUT":
+  var d Device
+  if json.NewDecoder(r.Body).Decode(&d)!=nil || !d.valid() || d.ID<1 {http.Error(w,"Data tidak valid",400);return}
+  result,e:=db.ExecContext(r.Context(),"UPDATE devices SET name=$1,site=$2,vendor=$3,tags=$4,paused=$5 WHERE id=$6 AND ip=$7",d.Name,d.Site,d.Vendor,d.Tags,d.Paused,d.ID,d.IP)
+  if e!=nil {http.Error(w,"Gagal menyimpan. Periksa duplikasi IP di site.",409);return}
+  if n,_:=result.RowsAffected();n==0 {http.Error(w,"Perangkat berubah atau sudah dihapus",409);return}
+  reply(w,true)
  case "DELETE":
   var d Device
   if json.NewDecoder(r.Body).Decode(&d)!=nil || d.ID<1 {http.Error(w,"ID salah",400);return}
@@ -166,6 +176,7 @@ func main(){
  _,err=db.Exec(`CREATE TABLE IF NOT EXISTS devices(id bigserial PRIMARY KEY,name text NOT NULL,ip text NOT NULL,site text NOT NULL,vendor text NOT NULL,tags text NOT NULL);
  CREATE UNIQUE INDEX IF NOT EXISTS devices_site_ip ON devices(lower(site),ip)`)
  if err!=nil {log.Fatal(err)}
+ startMonitoring()
  assets,_:=fs.Sub(files,"dist")
  mux:=http.NewServeMux()
  mux.HandleFunc("/api/",api)
