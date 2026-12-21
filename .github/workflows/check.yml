@@ -14,5 +14,12 @@ jobs:
           echo "VIEWER_PASSWORD=$(openssl rand -hex 16)" >> "$GITHUB_ENV"
       - run: docker compose up -d --build
       - run: sh smoke.sh
+      - name: Dashboard on desktop and mobile
+        run: |
+          python3 -m venv "$RUNNER_TEMP/nms-ui"
+          source "$RUNNER_TEMP/nms-ui/bin/activate"
+          pip install playwright==1.55.0
+          playwright install chromium --only-shell
+          python ui_test.py
       - if: always()
         run: docker compose down -v
