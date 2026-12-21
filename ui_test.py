@@ -7,6 +7,7 @@ with sync_playwright() as p:
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.goto("http://127.0.0.1:8080")
+    page.screenshot(path="preview-login.png", full_page=True)
     page.get_by_label("Nama pengguna").fill("admin")
     page.get_by_label("Password", exact=True).fill(os.environ["ADMIN_PASSWORD"])
     page.get_by_role("button",name="Masuk").click()
@@ -22,6 +23,7 @@ with sync_playwright() as p:
     expect(page.get_by_text("Polling dijeda oleh admin.")).to_be_visible()
     page.keyboard.press("Escape")
     page.set_viewport_size({"width":390,"height":844})
+    assert page.locator(".scroll").evaluate("node => node.scrollWidth <= node.clientWidth")
     page.screenshot(path="preview-mobile.png", full_page=True)
     page.get_by_label("Cari perangkat").fill("edge-01")
     expect(page.locator("tbody tr")).to_have_count(1)

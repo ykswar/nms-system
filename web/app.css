@@ -58,3 +58,21 @@ label{font-weight:600;font-size:13px}form input{display:block;width:100%;margin-
 @media(max-width:1120px){.shell{grid-template-columns:180px minmax(0,1fr)}aside{padding:20px 9px}.charts{grid-template-columns:1.4fr 1fr}.stat{padding:15px;gap:8px}.cards{gap:10px}.chart,.summary{padding:14px}.brand{gap:6px}.stat i{width:32px;height:32px}}
 @media(max-width:920px){.shell{display:block}aside,nav{display:flex;flex-direction:row;gap:4px;align-items:center;flex-wrap:wrap}aside{position:static;height:auto;padding:12px;justify-content:space-between}aside button{width:auto;margin:0;padding:9px;font-size:13px}.logout{margin:0}header{padding:9px 4%}.brand{margin:0}section{padding:20px 4%}.row{gap:12px}}
 @media(max-width:720px){.charts,.login{grid-template-columns:1fr}.hero>div:not(.brand),.hero>span,header>span,nav svg{display:none}.hero{padding:20px;background:#098dd4}.login{align-content:start;grid-template-rows:auto 1fr}.login form{padding:24px;align-self:center}nav{order:3;width:100%;justify-content:space-between}nav button{flex:1;padding:9px 4px;gap:4px}nav em{margin-left:2px}header{justify-content:flex-end}.cards{grid-template-columns:1fr 1fr}.stat{padding:13px;font-size:13px}.distribution{margin:15px auto;max-width:340px}.ring{width:120px}.tools{padding:12px}.search{flex:1;min-width:135px}.tools .actions{gap:6px}.actions button,select{font-size:12px;padding:9px}.row .actions{gap:6px}.chart{padding:12px}.summary{padding:16px}.stat strong{font-size:25px}.switch button{padding:4px 7px}form{padding:16px}form .chart{padding:8px}.actions select{max-width:150px}.actions button{gap:4px}.hero small{display:inline}}
+@media(max-width:600px){
+ .scroll table,.scroll tbody{display:block;white-space:normal}
+ .scroll thead{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
+ .scroll tbody tr{display:grid;grid-template-columns:1fr 1fr;gap:12px 8px;border-top:1px solid #d7eaf8;padding:16px}
+ .scroll td{display:block;border:0;min-width:0;padding:0;overflow-wrap:anywhere}
+ .scroll td:first-child{grid-column:1;grid-row:1}
+ .scroll td:nth-child(3){grid-column:2;grid-row:1;text-align:right}
+ .scroll td:nth-child(7){grid-column:1;grid-row:4}
+ .scroll td:last-child:nth-child(8) .actions{justify-content:flex-end}
+ .scroll td:before{display:block;font-size:11px;color:#52718a;font-weight:600;margin-bottom:3px}
+ .scroll td:nth-child(2):before{content:"Site"}
+ .scroll td:nth-child(4):before{content:"Latensi"}
+ .scroll td:nth-child(5):before{content:"Packet loss"}
+ .scroll td:nth-child(6):before{content:"SNMP"}
+ .scroll td:nth-child(7):before{content:"Terakhir (WIB)"}
+ .scroll td .link{text-align:left;word-break:break-word}
+ .scroll tr:hover td{background:transparent}
+}
