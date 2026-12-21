@@ -2,7 +2,26 @@
 
 Sistem monitoring jaringan untuk tim NOC. Dari dashboard, operator bisa melihat perangkat yang bermasalah, menelusuri grafik interface, lalu memeriksa riwayat alert.
 
-**Status** — Tahap perencanaan. Belum ada aplikasi yang bisa dijalankan.
+**v0.1 · Pilot lokal** — Login, ringkasan inventaris, pencarian, filter site, tambah, hapus dan impor CSV. Polling serta alert belum aktif. Jumlah perangkat berasal dari database lokal.
+
+## Menjalankan di Mac
+
+Buka Docker Desktop dan jalankan dari folder proyek dengan Docker Compose serta OpenSSL tersedia.
+
+```sh
+sh start.sh
+```
+
+Buka [konsol lokal](http://127.0.0.1:8080) dan gunakan akun `admin`. Password acak ada di baris ADMIN_PASSWORD dalam file lokal `.env`. Jangan kirim file itu atau memasukkannya ke Git. Perintah pertama memerlukan internet untuk mengunduh image dan dependensi. Jika port 8080 dipakai, ubah port host di compose.yaml.
+
+- Admin dapat menambah, mengimpor, dan menghapus perangkat. Tambahkan OPERATOR_PASSWORD dan VIEWER_PASSWORD yang berbeda ke .env untuk mengaktifkan akun `operator` dan `viewer` (minimal 14 karakter). Keduanya hanya dapat membaca inventaris pada rilis ini. Jalankan ulang `sh start.sh` setelah perubahan.
+- Gunakan [example.csv](example.csv) sebagai contoh. Alamat IP contoh adalah data dokumentasi. Maksimum 500 perangkat dan 1 MiB per impor. IP yang sama pada site yang sama dilewati. Baris tidak valid membatalkan batch.
+- Sesi disimpan di memori selama maksimal 8 jam. Restart aplikasi mengakhiri semua sesi. Skema PostgreSQL dibuat otomatis. Hentikan dengan `docker compose down` agar volume tetap tersimpan. Simpan .env selama volume masih digunakan.
+- Pilot hanya mendengarkan di loopback host. Jangan buka ke internet. TLS, manajemen pengguna individual, audit dan penyimpanan kredensial perangkat belum tersedia. Jangan masukkan community string atau rahasia lain ke kolom inventaris.
+
+## Pengujian
+
+Build Docker menjalankan unit test Go. Uji integrasi di smoke.sh khusus database kosong sementara dengan akun admin dan viewer aktif. Skrip menambah dua perangkat contoh. Jangan jalankan pada data operasional. Build UI terpisah menggunakan Node 24 melalui `npm install` dan `npm run build`.
 
 ## Roadmap
 
