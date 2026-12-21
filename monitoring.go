@@ -20,6 +20,7 @@ type Monitoring struct {
  Paused bool `json:"paused"`
  Enabled bool `json:"enabled"`
  SNMP bool `json:"snmp"`
+ Last int64 `json:"last"`
  History json.RawMessage `json:"history"`
 }
 
@@ -29,6 +30,7 @@ var communities = map[string]string{}
 func permitted(ip string) bool {return targets[ip]}
 
 const inventoryQuery = `SELECT id,name,ip,site,vendor,tags,paused,
+ COALESCE((SELECT extract(epoch from max(sampled))::bigint FROM samples WHERE device=devices.id),0),
  COALESCE((SELECT json_agg(s ORDER BY s.at DESC) FROM (
  SELECT extract(epoch from sampled)::bigint AS at, state, latency, loss, agent, uptime
  FROM samples WHERE device=devices.id AND sampled>now()-interval '1 hour'
@@ -121,7 +123,10 @@ func ping(ip string)(string,*float64,*float64){
  return parsePing(string(out))
 }
 func readAgent(ip,community string)(string,*int64){
- client:=&snmp.GoSNMP{Target:ip,Port:161,Community:community,Version:snmp.Version2c,Timeout:2*time.Second,Retries:0}
+ return getUptime(ip,community,161)
+}
+func getUptime(ip,community string,port uint16)(string,*int64){
+ client:=&snmp.GoSNMP{Target:ip,Port:port,Community:community,Version:snmp.Version2c,Timeout:2*time.Second,Retries:0}
  if client.Connect()!=nil{return "error",nil}
  defer client.Conn.Close()
  packet,e:=client.Get([]string{".1.3.6.1.2.1.1.3.0"})

@@ -3,7 +3,7 @@ import {createRoot} from 'react-dom/client'
 import './app.css'
 
 type Sample={at:number,state:string,latency:number|null,loss:number|null,agent:string,uptime:number|null}
-type Device={paused:boolean,enabled:boolean,snmp:boolean,history:Sample[],id:number,name:string,ip:string,site:string,vendor:string,tags:string}
+type Device={last:number,paused:boolean,enabled:boolean,snmp:boolean,history:Sample[],id:number,name:string,ip:string,site:string,vendor:string,tags:string}
 type Data={role:string,devices:Device[]}
 const icons={
  refresh:'M20 10a8 8 0 1 0-2 8M20 4v6h-6',
@@ -29,7 +29,7 @@ function state(d:Device){
  if(d.paused)return 'paused'
  if(!d.enabled)return 'off'
  const s=d.history[0]
- if(!s)return 'pending'
+ if(!s)return d.last?'stale':'pending'
  return Date.now()/1000-s.at>135?'stale':s.state
 }
 const time=(at:number)=>new Date(at*1000).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour12:false}).replaceAll('.',':')
@@ -165,7 +165,7 @@ function App(){
  {admin&&<button className="light" onClick={()=>open('Impor CSV')}><I n="up"/>Impor CSV</button>}
  <button className="light" disabled={!rows.length} onClick={()=>exportCSV(rows)}><I n="down"/>Ekspor</button></div></div>
  <div className="scroll"><table><thead><tr>{['Nama & IP','Site','ICMP','Latensi','Loss','SNMP','Terakhir (WIB)',...(admin?['Aksi']:[])].map(h=><th key={h}>{h}</th>)}</tr></thead>
- <tbody>{rows.map(d=><tr key={d.id}><td><button className="link" onClick={()=>open('Detail',d.id)}>{d.name}</button><code>{d.ip}</code></td><td>{d.site}</td><td><Badge d={d}/></td><td>{fmt(latest(d)?.latency,' ms')}</td><td>{fmt(latest(d)?.loss,'%')}</td><td>{agent(d)}</td><td>{d.history.length?time(d.history[0].at):'—'}</td>{admin&&<td><div className="actions"><button className="light" aria-label={'Edit '+d.name} onClick={()=>open('Edit perangkat',d.id)}><I n="edit"/></button><button className="light" disabled={busy} aria-label={'Hapus '+d.name} onClick={()=>confirm('Hapus '+d.name+' dan semua sampelnya?')&&run(async()=>{await api('devices','DELETE',{id:d.id});filter('');await refresh()})}><I n="trash"/></button></div></td>}</tr>)}</tbody></table></div>
+ <tbody>{rows.map(d=><tr key={d.id}><td><button className="link" onClick={()=>open('Detail',d.id)}>{d.name}</button><code>{d.ip}</code></td><td>{d.site}</td><td><Badge d={d}/></td><td>{fmt(latest(d)?.latency,' ms')}</td><td>{fmt(latest(d)?.loss,'%')}</td><td>{agent(d)}</td><td>{d.last?new Date(d.last*1000).toLocaleString('id-ID',{timeZone:'Asia/Jakarta',dateStyle:'short',timeStyle:'short'}):'—'}</td>{admin&&<td><div className="actions"><button className="light" aria-label={'Edit '+d.name} onClick={()=>open('Edit perangkat',d.id)}><I n="edit"/></button><button className="light" disabled={busy} aria-label={'Hapus '+d.name} onClick={()=>confirm('Hapus '+d.name+' dan semua sampelnya?')&&run(async()=>{await api('devices','DELETE',{id:d.id});filter('');await refresh()})}><I n="trash"/></button></div></td>}</tr>)}</tbody></table></div>
  {!rows.length&&<div className="empty"><i><I n="server"/></i><h2>{!all.length?'Inventaris masih kosong':page===2?'Tidak ada gangguan yang cocok':'Perangkat tidak ditemukan'}</h2><p>{all.length?'Periksa filter dan status pemantauan.':admin?'Tambahkan perangkat pertama atau impor CSV.':'Admin belum menambahkan perangkat.'}</p></div>}</div>
  {all.some(d=>!d.enabled)&&<p className="note">Belum aktif berarti IP belum diizinkan di NMS_TARGETS pada server. Pilih nama perangkat untuk detail.</p>}</section></main>
  {modal&&<div className="overlay"><form role="dialog" aria-modal="true" aria-label={modal} onSubmit={e=>{e.preventDefault();const form=new FormData(e.currentTarget);run(()=>submit(form))}}><div className="row"><h2>{modal==='Detail'?detail?.name:modal}</h2><button type="button" className="light" aria-label="Tutup" onClick={()=>open('')}><I n="close"/></button></div>
@@ -174,7 +174,7 @@ function App(){
  <Trend devices={[detail]}/><p>SNMP {agent(detail)} · Uptime agen {sn?.uptime!=null?Math.floor(sn.uptime/3600)+' jam '+Math.floor(sn.uptime%3600/60)+' menit':'—'} {sn&&' · '+time(sn.at)+' WIB'}</p>
  <p>{detail.paused?'Polling dijeda oleh admin.':!detail.enabled?'IP belum diizinkan di NMS_TARGETS.':'ICMP tiap menit, 3 paket per sampel. Down berarti tidak ada balasan ICMP.'}</p></>:
  <>{modal==='Impor CSV'?<><p>Maksimal 500 baris, 1 MB. Header wajib</p><code>name,ip,site,vendor,tags</code><input required type="file" name="file" accept=".csv" aria-label="CSV"/></>:
- [['name','Nama','edge-01'],['ip','Alamat IP','192.0.2.1'],['site','Site','Jakarta'],['vendor','Vendor (opsional)','Cisco'],['tags','Tag (opsional)','core, wan']].map(([k,label,hint],i)=><label key={k}>{label}<input autoFocus={!i} required={i<3} name={k} placeholder={hint} maxLength={128} defaultValue={detail?.[k]||''} readOnly={!!detail&&k==='ip'}/></label>)}
+ [['name','Nama','edge-01'],['ip','Alamat IP','192.0.2.1'],['site','Site','Jakarta'],['vendor','Vendor (opsional)','Cisco'],['tags','Tag (opsional)','core, wan']].map(([k,label,hint],i)=><label key={k}>{label}<input autoFocus={!i} required={i<3} name={k} placeholder={hint} maxLength={128} defaultValue={String(detail?.[k as keyof Device]??'')} readOnly={!!detail&&k==='ip'}/></label>)}
  {detail&&<label className="check"><input type="checkbox" name="paused" defaultChecked={detail.paused}/>Jeda monitoring</label>}
  {msg&&<p role="alert">{msg}</p>}<div className="actions"><button type="button" className="light" disabled={busy} onClick={()=>open('')}>Batal</button><button disabled={busy}>Simpan</button></div></>}</form></div>}</div>
 }

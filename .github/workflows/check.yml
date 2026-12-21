@@ -4,7 +4,7 @@ permissions:
   contents: read
 jobs:
   pilot:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
@@ -14,6 +14,7 @@ jobs:
           echo "VIEWER_PASSWORD=$(openssl rand -hex 16)" >> "$GITHUB_ENV"
       - run: docker compose up -d --build
       - run: sh smoke.sh
+      - run: sh polling_test.sh
       - name: Dashboard on desktop and mobile
         run: |
           python3 -m venv "$RUNNER_TEMP/nms-ui"
@@ -21,5 +22,10 @@ jobs:
           pip install playwright==1.55.0
           playwright install chromium --only-shell
           python ui_test.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nms-preview
+          path: preview-*.png
+          retention-days: 7
       - if: always()
         run: docker compose down -v

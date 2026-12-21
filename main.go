@@ -94,7 +94,7 @@ func api(w http.ResponseWriter,r *http.Request){
   devices:=[]Device{}
   for rows.Next(){
    var d Device
-   if rows.Scan(&d.ID,&d.Name,&d.IP,&d.Site,&d.Vendor,&d.Tags,&d.Paused,&d.History)!=nil {unavailable(w);return}
+   if rows.Scan(&d.ID,&d.Name,&d.IP,&d.Site,&d.Vendor,&d.Tags,&d.Paused,&d.Last,&d.History)!=nil {unavailable(w);return}
    d.Enabled=permitted(d.IP)
    d.SNMP=communities[d.IP]!=""
    devices=append(devices,d)
